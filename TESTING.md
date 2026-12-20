@@ -28,6 +28,8 @@ Living checklist of **which skill behaviors are live-verified**. This is the cro
 - [x] Rule 27 unique_id is `openssl rand -hex 4`; model slug matches rule 24
 - [x] Rule 27 states audit files are not `TESTING.md` boxes
 - [x] Rule 27 lets a skill-only repo omit `docs/features/`
+- [x] Rule 27: a separate review-gate pass on completed work can serve as the audit pass and includes the passed review record
+- [x] Rule 27: a same-round gate pass writes no `AUDIT-REPORT` or `BUG-REPORT`
 
 ## Install
 

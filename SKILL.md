@@ -412,6 +412,8 @@ Comments are living documentation. Whenever you generate or modify code, you mus
 
     **Audit files.** Write only on an audit pass (another model, or the same model reviewing existing work). One report file per feature folder. Split a multi-feature session. Bugs found and fixed in the same implementation round stay in code + `TESTING.md` + the feature doc; they do not get a report.
 
+    A separate review-gate pass on completed work can serve as the audit pass. Its clean result writes an `AUDIT-REPORT` and includes the review record: review target or commit, reviewer model, checks run or checklist summary, and a passed verdict with no findings. A gate pass inside the same implementation round is not an audit pass: fix valid findings in place and record the gate result in the rule-24 Round Summary and touched feature docs. Do not write `AUDIT-REPORT` or `BUG-REPORT` for same-round findings.
+
     Outcome picks the prefix:
 
     | Outcome | File | Follow-up |
