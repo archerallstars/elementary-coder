@@ -12,7 +12,11 @@ Living checklist of **which skill behaviors are live-verified**. This is the cro
 
 - [x] `SKILL.md` YAML frontmatter `name` is `elementary-coder`
 - [x] Rule 24 names OpenCode (`opencode --version`), Grok (`grok --version`), and MiMoCode (`mimo --version`)
-- [x] Rule 24 Plan Model covers OpenCode SQL, Grok session context, and MiMoCode session DB
+- [x] Rule 24 Plan Model covers OpenCode v2.6+ session API/session DB, Grok session context/summary, and MiMoCode session DB
+- [x] Rule 24 writes Plan/Build Model as `<providerID>/<modelID> (<effort>)` with `(N/A)` fallback
+- [x] Rule 24 OpenCode guidance reads `variant` from session API/`session_message` and no longer uses the removed `opencode db` command
+- [x] Rule 24 Grok guidance records `reasoning_effort` from session summary/context
+- [x] Rule 24 MiMoCode extraction includes `variant` or `(N/A)`
 - [x] MiMoCode DB path is portable (`XDG_DATA_HOME` / `~/.local/share` / `MIMOCODE_DB`)
 - [x] Rule 25 mandates a project-root `TESTING.md`
 - [x] Rule 25 states boxes are live-verified features (cross-session / cross-agent, besides git)
@@ -41,9 +45,11 @@ Living checklist of **which skill behaviors are live-verified**. This is the cro
 ## Commits (rule 24)
 
 - [x] An agent commit from Grok records `Grok Build v…` from `grok --version`
-- [ ] An agent commit from OpenCode records `OpenCode v…` from `opencode --version`
+- [x] An agent commit from OpenCode records `OpenCode v…` from `opencode --version`
 - [ ] An agent commit from MiMoCode records `MiMoCode v…` from `mimo --version`
-- [ ] Prompt Summary and Round Summary use the labeled block
+- [x] Prompt Summary and Round Summary use the labeled block
+- [x] Plan/Build Model lines include the `(effort)` suffix (OpenCode live check: `openrouter/deepseek/deepseek-v4.1-flash-1214 (max)`)
+- [x] OpenCode rule-24 extraction commands return the live session model with variant (verified against OpenCode v2.6.4 session API and `session_message` DB)
 
 ## Not features
 

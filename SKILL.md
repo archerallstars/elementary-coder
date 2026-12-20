@@ -235,26 +235,39 @@ Comments are living documentation. Whenever you generate or modify code, you mus
 
           To fill this field correctly, you **must** run a shell command to discover the harness name and its exact version before writing the commit. This is not optional — a commit with a guessed or missing version is incomplete.
 
-          - If you are running inside **OpenCode**, run `opencode --version` (output is a bare version number, e.g. `1.18.5`); prepend the product name: `OpenCode v1.18.5`.
+          - If you are running inside **OpenCode**, run `opencode --version`; prepend the product name using the version it prints, for example output `opencode v2.6.4` becomes `OpenCode v2.6.4` (older builds may print a bare version; still prepend `OpenCode v`).
           - If you are running inside **Grok**, run `grok --version`. The banner looks like `grok 1.0.0 (3cd0d0cbce)`. Record `Grok Build v<version>` using only that version number, e.g. `Grok Build v1.0.0`. Do not copy a harness string from this skill's examples, and do not add "Beta" or any other channel word unless the `grok --version` output itself includes it. If the user asks for the verbatim banner, use that instead.
           - If you are running inside **MiMoCode**, run `mimo --version` (output is a bare version number, e.g. `0.1.15`); prepend the product name: `MiMoCode v0.1.15`. Do not copy a harness string from this skill's examples.
           - If the binary is not on `PATH`, locate it first (e.g. `~/.opencode/bin/opencode`, `~/.grok/bin/grok`, `~/.mimocode/bin/mimo`) and run it with `--version`.
           - Never guess, never rely on memory, and never leave the version blank. If after reasonable effort the version truly cannot be determined, write `unknown version` and note the reason in the Round Summary.
-        - **Plan Model and Build Model** — the exact model identifiers that produced the commit. The user may use different models for planning and building (e.g. an expensive model for the planning round, a cheaper one for the build round), so include both. When the same model performed both rounds, both fields get the same value. This is not optional — never guess a model name and never leave a field blank.
+        - **Plan Model and Build Model** — the exact model identifiers plus thinking effort that produced the commit, written on one line as `<providerID>/<modelID> (<effort>)` when the harness exposes a provider ID (for example `openrouter/deepseek/deepseek-v4.1-flash-1214 (max)`), or as the harness's exact model ID followed by ` (<effort>)` when it does not expose one (for example `grok-4.6 (high)`). `<effort>` is the harness-reported thinking effort or model variant (`max`, `high`, `xhigh`, ...); if the harness or model exposes none, write `(N/A)`. The user may use different models or effort levels for planning and building (e.g. an expensive model for the planning round, a cheaper one for the build round), so include both. When the same model and effort performed both rounds, both fields get the same value. This is not optional — never guess a model name or effort and never leave a field blank.
 
           To fill these fields correctly:
 
-          - **Build Model (your own model)**: read your own system prompt. It states the model name and the exact model ID (e.g. "powered by the model named X. The exact model ID is Y"). Use that exact model ID. Every model running inside a harness has access to its own name this way.
-          - **Plan Model**: how to fill this depends on the harness.
-          - **OpenCode**: run the following shell command before writing the commit. It returns the plan model directly.
+          - **Build Model (your own model)**: read your own system prompt. It states the model name and the exact model ID (e.g. "powered by the model named X. The exact model ID is Y"). Use that exact model ID, then append the harness-reported effort for the build phase.
+          - **Plan Model**: how to fill the model and effort depends on the harness.
+          - **OpenCode**: for OpenCode v2.6+, compute the build line from your own model ID in the system prompt plus `data.model.variant` from the current session API. Run:
 
             ```bash
-            opencode db "SELECT DISTINCT json_extract(m.data, '\$.providerID') || '/' || json_extract(m.data, '\$.modelID') FROM message m WHERE m.session_id = (SELECT id FROM session WHERE directory = '$(pwd)' AND time_archived IS NULL ORDER BY time_updated DESC LIMIT 1) AND json_extract(m.data, '\$.role') = 'assistant' AND (json_extract(m.data, '\$.providerID') || '/' || json_extract(m.data, '\$.modelID')) != 'YOUR_OWN_MODEL_ID'"
+            opencode api get "/api/session/$OPENCODE_SESSION_ID" | python3 -c "import json,sys; m=(json.load(sys.stdin)['data'].get('model') or {}); print(f\"{m.get('providerID','N/A')}/{m.get('id','N/A')} ({m.get('variant') or 'N/A'})\")"
             ```
 
-            Replace `YOUR_OWN_MODEL_ID` with your own model ID from your system prompt (e.g. `opencode-go/deepseek-v4-flash`). The result is the Plan Model in the standard `<providerID>/<modelID>` format.
-          - **Grok Build**: the harness routes the planning round and makes the plan model visible in the session context. Read the conversation / session history to identify the model that produced the planning round output, and use its exact model ID.
-          - **MiMoCode**: the global config (`~/.config/mimocode/mimocode.json`) only holds **defaults** — the user can override the model per-session or per-turn. You **must** query the session database to find the actual models used. Run this to extract models per assistant turn:
+            For the plan line, query the current session's assistant messages whose `agent` is `plan` and list each distinct `<providerID>/<id> (<variant>)`; if none exist, repeat the build line exactly. This requires OpenCode v2.6+ session data (`session_message` SQLite rows or `/api/session/$OPENCODE_SESSION_ID/message`); the old `opencode db` CLI command no longer exists. This query returns the plan model and effort from the session DB:
+
+            ```bash
+            python3 -c "
+            import os, sqlite3
+            db_path = os.environ.get('OPENCODE_DB') or os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'opencode', 'opencode.db')
+            conn = sqlite3.connect(f'file:{db_path}?mode=ro', uri=True)
+            rows = conn.execute(\"SELECT DISTINCT json_extract(data,'$.model.providerID'), json_extract(data,'$.model.id'), json_extract(data,'$.model.variant') FROM session_message WHERE session_id = ? AND type = 'assistant' AND json_extract(data,'$.agent') = 'plan'\", (os.environ['OPENCODE_SESSION_ID'],)).fetchall()
+            print('\n'.join(f'{provider_id}/{model_id} ({variant or \"N/A\"})' for provider_id, model_id, variant in rows))
+            conn.close()
+            "
+            ```
+
+            Do not substitute the build model into the plan line when the query returns rows; plan and build may use different models or effort levels.
+          - **Grok Build**: the harness routes the planning round and makes the plan model visible in the session context. Read the conversation / session history to identify the model and thinking effort (`reasoning_effort`) that produced the planning round output. The session summary at `~/.grok/sessions/<encoded-cwd>/<session-id>/summary.json` records `current_model_id` (often a bare ID with no provider prefix) and `reasoning_effort`; record the exact model ID it reports and append `(<effort>)`, or `(N/A)` when unavailable.
+          - **MiMoCode**: the global config (`~/.config/mimocode/mimocode.json`) only holds **defaults** — the user can override the model per-session or per-turn. You **must** query the session database to find the actual models and variants used. Run this to extract model and effort per assistant turn:
 
             ```bash
             python3 -c "
@@ -267,7 +280,7 @@ Comments are living documentation. Whenever you generate or modify code, you mus
             prev_model = None
             for row in cursor.fetchall():
                 d = json.loads(row[0])
-                model_str = f\"{d.get('providerID','?')}/{d.get('modelID','?')}\"
+                model_str = f\"{d.get('providerID','?')}/{d.get('modelID','?')} ({d.get('variant') or 'N/A'})\"
                 t = datetime.datetime.fromtimestamp(row[1]/1000).strftime('%H:%M:%S')
                 if model_str != prev_model:
                     print(f'{t}  {model_str}')
@@ -276,18 +289,18 @@ Comments are living documentation. Whenever you generate or modify code, you mus
             "
             ```
 
-            The Plan Model is the model used during the planning phase (the earlier turns). The Build Model is the model used during the build/implementation phase (the later turns). If the same model was used throughout, both fields get the same value. If the session ID is unknown, find it in `$MIMOCODE_RUN_ID` or the session memory path. If the database is unavailable, fall back to the config file but note that it is a default, not the actual session model.
-          - **Other harnesses**: if no equivalent exact command is available, write `N/A` for the Plan Model field.
-          - In all cases, if the Plan Model truly cannot be determined, write `N/A`. Do not guess, do not ask the user, do not leave it blank.
+            The Plan Model and its effort are from the planning phase (the earlier turns). The Build Model and its effort are from the build/implementation phase (the later turns). If the same model and effort were used throughout, both fields get the same value. When a message has no `variant`, use `(N/A)`. If the session ID is unknown, find it in `$MIMOCODE_RUN_ID` or the session memory path. If the database is unavailable, fall back to the config file but note that it is a default, not the actual session model.
+          - **Other harnesses**: if no equivalent exact command is available, write `N/A (N/A)` for the Plan Model and effort fields.
+          - In all cases, if the model or effort truly cannot be determined, write `N/A` in its slot (for example `N/A (N/A)`). Do not guess, do not ask the user, do not leave it blank.
         - **Prompt Summary** — a concise summary of the user's request(s) from the planning round(s) that led to the build. Paraphrase in your own words; do not quote verbatim. If the work spans multiple rounds, briefly combine the original request and any amendments into a single coherent summary so the reader understands what was asked overall. Keep it short and in the same style as the Round Summary.
         - **Round Summary** — a concise description of what was implemented in that round (the changes made, files touched, rationale).
 
-       The four pieces must appear as a labeled block at the end of the commit message body, separated from the preceding body by a blank line. Use this format:
+       The four pieces must appear as a labeled block at the end of the commit message body, separated from the preceding body by a blank line. The model lines carry the `(<effort>)` suffix defined above. Use this format:
 
          ```
          🦮 Harness: <harness_name>
-         🤖 Plan Model: <plan-model-name>
-         🤖 Build Model: <build-model-name>
+         🤖 Plan Model: <plan-model> (<plan-effort>)
+         🤖 Build Model: <build-model> (<build-effort>)
 
          💬 Prompt Summary: <prompt-summary>
 
@@ -332,8 +345,8 @@ Comments are living documentation. Whenever you generate or modify code, you mus
         - Add file-level docstrings to 8 files
 
          🦮 Harness: Grok Build v1.0.0
-         🤖 Plan Model: deepseek-v4-pro
-         🤖 Build Model: deepseek-v4-pro
+         🤖 Plan Model: deepseek-v4-pro (high)
+         🤖 Build Model: deepseek-v4-pro (high)
 
          💬 Prompt Summary: Review all comments for elementary-coder adherence; verify connect/upload data flow comments and add the same data flow comment to remaining commands.
 
@@ -349,8 +362,8 @@ Comments are living documentation. Whenever you generate or modify code, you mus
         - Wrap long flag usage strings; add alignment tests
 
          🦮 Harness: Grok Build v1.0.0
-         🤖 Plan Model: grok-4.5
-         🤖 Build Model: grok-4.5
+         🤖 Plan Model: grok-4.5 (high)
+         🤖 Build Model: grok-4.5 (high)
 
          💬 Prompt Summary:
          1. Add ------> after flags in subcommand help, matching the main help (sia -h) format.
@@ -362,7 +375,7 @@ Comments are living documentation. Whenever you generate or modify code, you mus
          Added main_test.go coverage for alignment and empty/single-line cases.
         ```
 
-        The signature block (`🦮 Harness:`, `🤖 Plan Model:`, `🤖 Build Model:`, `💬 Prompt Summary:`, `📋 Round Summary:`) must always appear verbatim at the end of the message body, regardless of what else is in the body above it. Do not omit or reorder the labels. Harness comes first, then the two model lines, then Prompt Summary, then Round Summary. For multi-line Prompt Summary / Round Summary, the label line is still present; only the body moves under it.
+        The signature block (`🦮 Harness:`, `🤖 Plan Model:`, `🤖 Build Model:`, `💬 Prompt Summary:`, `📋 Round Summary:`) must always appear verbatim at the end of the message body, regardless of what else is in the body above it. Do not omit or reorder the labels. Harness comes first, then the two model lines (each with its `(<effort>)` suffix), then Prompt Summary, then Round Summary. For multi-line Prompt Summary / Round Summary, the label line is still present; only the body moves under it.
 
 25. **Project-root TESTING.md is mandatory**  
     Every project must keep a living `TESTING.md` at the repository root. It is the outline of **which features are live-verified**. Use it on every verification pass. This is required for agentic workflow: later sessions and other agents/models must see what is proven. Git history records code; `TESTING.md` records live checks.

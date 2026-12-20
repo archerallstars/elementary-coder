@@ -42,12 +42,12 @@ The full rules live in [SKILL.md](SKILL.md). In short:
 | 13 | Read the real SDK in the project before calling it |
 | 14–22 | Explicit `else`, no unused params, grouped functions, no passthrough wrappers |
 | 23 | Never put secrets in comments |
-| 24 | Every agent commit records harness + plan/build model + prompt/round summaries |
+| 24 | Every agent commit records harness + plan/build model with thinking effort suffix + prompt/round summaries |
 | 25 | Living `TESTING.md`: live-verified feature boxes; a round covers only what it touched |
 | 26 | Living `SECURITY.md`: threat model at the repo root; README links to it |
 | 27 | Living `docs/features/` notes, `docs/researches/`, and `AUDIT-REPORT` / `BUG-REPORT` / `BUG-FIX` |
 
-Rule 24 fills harness version from `opencode --version`, `grok --version`, or `mimo --version`, then records plan vs build model for that harness.
+Rule 24 fills harness version from `opencode --version`, `grok --version`, or `mimo --version`, then records plan vs build model with its thinking effort for that harness. The model value is `<providerID>/<modelID> (<effort>)` when the harness exposes a provider ID (for example `openrouter/deepseek/deepseek-v4.1-flash-1214 (max)`), or the harness's exact bare model ID with the same suffix (for example `grok-4.6 (high)`). Use `(N/A)` when the harness or model exposes no effort value.
 
 Rule 25: boxes track live-verified features across sessions and agents (a layer besides git). A round covers only the boxes its code changes touch. Check a touched box after a live pass in the real environment. Unit tests are a gate. Use generic fixture names (`portrait.jpg`, `sample.txt`). Agent files such as `AGENTS.md` may point at `TESTING.md`; they must not copy the boxes.
 
