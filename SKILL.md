@@ -235,10 +235,24 @@ Comments are living documentation. Whenever you generate or modify code, you mus
 
           To fill this field correctly, you **must** run a shell command to discover the harness name and its exact version before writing the commit. This is not optional — a commit with a guessed or missing version is incomplete.
 
-          - If you are running inside **OpenCode**, run `opencode --version`; prepend the product name using the version it prints, for example output `opencode v2.6.4` becomes `OpenCode v2.6.4` (older builds may print a bare version; still prepend `OpenCode v`).
+          - If you are running inside **OpenCode**, the harness version is the version of the running OpenCode server hosting the session, not whichever `opencode` CLI binary happens to be first on `PATH`. Query the live server (requires OpenCode v2.6+):
+
+            ```bash
+            opencode api get /api/info | python3 -c "import json, sys; print('OpenCode v' + json.load(sys.stdin)['version'])"
+            ```
+
+            Use the printed product string directly, for example `OpenCode v2.6.6`. Do not use `opencode --version` as the harness version: it only reports the CLI binary on `PATH`, which can be a separate install with a different version (for example OpenCode Desktop runs its bundled CLI as the shared service, while a workspace-local `.opencode/bin/opencode` or `~/.opencode/bin/opencode` on `PATH` may be older).
+
+            If the API command fails or is unavailable, read the running service registration instead:
+
+            ```bash
+            python3 -c "import json, os; service_path = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'opencode', 'service.json'); print('OpenCode v' + json.load(open(service_path))['version'])"
+            ```
+
+            If neither source works, use the `unknown version` fallback below and note both failures in the Round Summary. Do not copy a version from this skill's examples.
           - If you are running inside **Grok**, run `grok --version`. The banner looks like `grok 1.0.0 (3cd0d0cbce)`. Record `Grok Build v<version>` using only that version number, e.g. `Grok Build v1.0.0`. Do not copy a harness string from this skill's examples, and do not add "Beta" or any other channel word unless the `grok --version` output itself includes it. If the user asks for the verbatim banner, use that instead.
           - If you are running inside **MiMoCode**, run `mimo --version` (output is a bare version number, e.g. `0.1.15`); prepend the product name: `MiMoCode v0.1.15`. Do not copy a harness string from this skill's examples.
-          - If the binary is not on `PATH`, locate it first (e.g. `~/.opencode/bin/opencode`, `~/.grok/bin/grok`, `~/.mimocode/bin/mimo`) and run it with `--version`.
+          - If a harness binary you need for `--version` (Grok or MiMoCode) is not on `PATH`, locate it first (e.g. `~/.grok/bin/grok`, `~/.mimocode/bin/mimo`) and run it with `--version`. For OpenCode, use the live-server commands above instead of a CLI binary.
           - Never guess, never rely on memory, and never leave the version blank. If after reasonable effort the version truly cannot be determined, write `unknown version` and note the reason in the Round Summary.
         - **Plan Model and Build Model** — the exact model identifiers plus thinking effort that produced the commit, written on one line as `<providerID>/<modelID> (<effort>)` when the harness exposes a provider ID (for example `openrouter/deepseek/deepseek-v4.1-flash-1214 (max)`), or as the harness's exact model ID followed by ` (<effort>)` when it does not expose one (for example `grok-4.6 (high)`). `<effort>` is the harness-reported thinking effort or model variant (`max`, `high`, `xhigh`, ...); if the harness or model exposes none, write `(N/A)`. The user may use different models or effort levels for planning and building (e.g. an expensive model for the planning round, a cheaper one for the build round), so include both. When the same model and effort performed both rounds, both fields get the same value. This is not optional — never guess a model name or effort and never leave a field blank.
 

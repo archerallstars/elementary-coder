@@ -11,7 +11,9 @@ Living checklist of **which skill behaviors are live-verified**. This is the cro
 ## Gates
 
 - [x] `SKILL.md` YAML frontmatter `name` is `elementary-coder`
-- [x] Rule 24 names OpenCode (`opencode --version`), Grok (`grok --version`), and MiMoCode (`mimo --version`)
+- [x] Rule 24 names OpenCode live-server version lookup (`opencode api get /api/info`, `service.json` fallback), Grok (`grok --version`), and MiMoCode (`mimo --version`)
+- [x] Rule 24 warns that `opencode --version` can report a stale PATH CLI and must not replace the live-server version
+- [x] OpenCode rule-24 version commands return `OpenCode v2.6.6` from both `/api/info` and `service.json`; `opencode --version` reports the stale PATH CLI `v2.6.4`
 - [x] Rule 24 Plan Model covers OpenCode v2.6+ session API/session DB, Grok session context/summary, and MiMoCode session DB
 - [x] Rule 24 writes Plan/Build Model as `<providerID>/<modelID> (<effort>)` with `(N/A)` fallback
 - [x] Rule 24 OpenCode guidance reads `variant` from session API/`session_message` and no longer uses the removed `opencode db` command
@@ -45,11 +47,11 @@ Living checklist of **which skill behaviors are live-verified**. This is the cro
 ## Commits (rule 24)
 
 - [x] An agent commit from Grok records `Grok Build v…` from `grok --version`
-- [x] An agent commit from OpenCode records `OpenCode v…` from `opencode --version`
+- [x] An agent commit from OpenCode records `OpenCode v…` from the running server (`opencode api get /api/info`), verified against OpenCode v2.6.6
 - [ ] An agent commit from MiMoCode records `MiMoCode v…` from `mimo --version`
 - [x] Prompt Summary and Round Summary use the labeled block
 - [x] Plan/Build Model lines include the `(effort)` suffix (OpenCode live check: `openrouter/deepseek/deepseek-v4.1-flash-1214 (max)`)
-- [x] OpenCode rule-24 extraction commands return the live session model with variant (verified against OpenCode v2.6.4 session API and `session_message` DB)
+- [x] OpenCode rule-24 extraction commands return the live session model with variant (verified against OpenCode v2.6.6 session API and `session_message` DB)
 
 ## Not features
 
